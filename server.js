@@ -24,6 +24,7 @@ const missing =
 const query = missing?.length ? null : await connect(DATA_DIR, cloud);
 const storage = cloud && !missing.length ? await import("./storage.js") : null;
 const assets = {
+  "/favicon.svg": ["image/svg+xml", "public/favicon.svg"],
   "/auth.js": ["text/javascript", "auth.js"],
   "/": ["text/html", "index.html"],
   "/app.js": ["text/javascript", "app.js"],
@@ -195,7 +196,7 @@ export async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader(
     "Content-Security-Policy",
-    `default-src 'self'; connect-src 'self' data: ${storage?.endpoint || ""}; img-src data: ${storage?.endpoint || ""}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'`,
+    `default-src 'self'; connect-src 'self' data: ${storage?.endpoint || ""}; img-src 'self' data: ${storage?.endpoint || ""}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'`,
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (missing?.length)
