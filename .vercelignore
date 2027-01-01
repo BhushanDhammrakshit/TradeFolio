@@ -1,0 +1,9 @@
+data/
+*.sqlite*
+.env*
+*.zip
+*.png
+node_modules/
+.git/
+*.test.js
+browser-check.mjs

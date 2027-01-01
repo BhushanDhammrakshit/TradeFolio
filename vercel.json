@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{index.html,auth.html,style.css,app.js,auth.js}"
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index?route=$1" }]
+}

@@ -12,6 +12,8 @@ test("private journal CRUD and screenshot persistence", async () => {
     child = spawn(process.execPath, ["server.js"], {
       env: {
         ...process.env,
+        DATABASE_URL: "",
+        VERCEL: "",
         DATA_DIR: dir,
         PORT: "0",
         JOURNAL_PASSWORD: "test",

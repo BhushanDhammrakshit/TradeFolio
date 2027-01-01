@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { connect } from "./database.js";
+import { readFileSync } from "node:fs";
+
 import { timingSafeEqual, createHash, randomBytes, scrypt } from "node:crypto";
 
 const {
@@ -9,24 +9,19 @@ const {
   PORT = 3000,
   JOURNAL_PASSWORD: password,
 } = process.env;
-mkdirSync(DATA_DIR, { recursive: true });
-const db = new DatabaseSync(join(DATA_DIR, "journal.sqlite"));
-db.exec(
-  "CREATE TABLE IF NOT EXISTS trades(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, images TEXT NOT NULL)",
-);
-
-if (
-  !db
-    .prepare("PRAGMA table_info(trades)")
-    .all()
-    .some((c) => c.name === "owner")
-)
-  db.exec("ALTER TABLE trades ADD COLUMN owner INTEGER");
-db.exec(`
-CREATE TABLE IF NOT EXISTS accounts(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, digest BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES accounts(id), expires INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS trade_owner ON trades(owner,id);
-`);
+const cloud = Boolean(process.env.VERCEL || process.env.DATABASE_URL);
+const missing =
+  cloud &&
+  [
+    "DATABASE_URL",
+    "R2_ACCOUNT_ID",
+    "R2_BUCKET",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "JOURNAL_PASSWORD",
+  ].filter((key) => !process.env[key]);
+const query = missing?.length ? null : await connect(DATA_DIR, cloud);
+const storage = cloud ? await import("./storage.js") : null;
 const assets = {
   "/auth.js": ["text/javascript", "auth.js"],
   "/": ["text/html", "index.html"],
@@ -70,7 +65,7 @@ async function authenticate(req, res, send, path, token) {
         (hosted ? "; Secure" : ""),
     );
   if (path === "/api/logout") {
-    db.prepare("DELETE FROM sessions WHERE token=?").run(token);
+    await query("DELETE FROM sessions WHERE token=?", token);
     setCookie("", 0);
     return send(200, true);
   }
@@ -106,27 +101,31 @@ async function authenticate(req, res, send, path, token) {
     !timingSafeEqual(hash(String(data.code || "")), hash(password))
   )
     return send(403, "Check your signup code.");
-  const account = db.prepare("SELECT * FROM accounts WHERE email=?").get(email);
+  const account = (
+    await query("SELECT * FROM accounts WHERE email=?", email)
+  )[0];
   const salt = account?.salt || randomBytes(16).toString("hex");
   const digest = await derive(secret, salt);
   let owner = account?.id;
   if (signup) {
-    const created = db
-      .prepare(
-        "INSERT OR IGNORE INTO accounts(email,salt,digest) VALUES(?,?,?)",
-      )
-      .run(email, salt, digest);
-    if (!created.changes)
-      return send(409, "Account unavailable. Try signing in.");
-    owner = created.lastInsertRowid;
+    const [created] = await query(
+      "INSERT INTO accounts(email,salt,digest) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING RETURNING id",
+      email,
+      salt,
+      digest,
+    );
+    if (!created) return send(409, "Account unavailable. Try signing in.");
+    owner = created.id;
   } else if (!account || !timingSafeEqual(digest, account.digest))
     return send(401, "Incorrect email or password.");
   const value = randomBytes(32).toString("hex");
-  db.prepare("DELETE FROM sessions WHERE token=? OR expires<=?").run(
+  await query(
+    "DELETE FROM sessions WHERE token=? OR expires<=?",
     token,
     Date.now(),
   );
-  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+  await query(
+    "INSERT INTO sessions VALUES(?,?,?)",
     hash(value).toString("hex"),
     owner,
     Date.now() + 86400000,
@@ -137,7 +136,7 @@ async function authenticate(req, res, send, path, token) {
 const check = (b) => {
   if (!b) throw new RangeError();
 };
-function validate(t) {
+function validate(t, owner) {
   check(
     t &&
       typeof t.symbol === "string" &&
@@ -178,15 +177,16 @@ function validate(t) {
   check(
     Array.isArray(t.images) &&
       t.images.length <= 5 &&
-      t.images.every(
-        (s) =>
-          typeof s === "string" &&
-          s.length <= 7000000 &&
-          /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(s),
+      t.images.every((s) =>
+        cloud
+          ? storage.validKey(owner, s)
+          : typeof s === "string" &&
+            s.length <= 7000000 &&
+            /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(s),
       ),
   );
 }
-export const server = createServer(async (req, res) => {
+export async function handler(req, res) {
   const send = (status, value) => {
     res.writeHead(status, { "Content-Type": "application/json" });
     res.end(JSON.stringify(value));
@@ -194,16 +194,18 @@ export const server = createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; img-src data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+    `default-src 'self'; connect-src 'self' data: ${storage?.endpoint || ""}; img-src data: ${storage?.endpoint || ""}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'`,
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
+  if (missing?.length)
+    return send(503, "Missing server settings: " + missing.join(", "));
   if (
     !password &&
     !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(req.headers.host || "")
   )
     return send(403, "Set JOURNAL_PASSWORD");
   try {
-    const path = req.url,
+    const path = req.url.split("?")[0],
       method = req.method;
     const raw =
       req.headers.cookie
@@ -213,16 +215,23 @@ export const server = createServer(async (req, res) => {
     const token = hash(raw).toString("hex");
     if (["/api/login", "/api/signup", "/api/logout"].includes(path))
       return await authenticate(req, res, send, path, token);
-    const owner = db
-      .prepare("SELECT owner FROM sessions WHERE token=? AND expires>?")
-      .get(token, Date.now())?.owner;
+    const owner = raw
+      ? (
+          await query(
+            "SELECT owner FROM sessions WHERE token=? AND expires>?",
+            token,
+            Date.now(),
+          )
+        )[0]?.owner
+      : null;
     if (path === "/" && method === "GET") {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       const file = owner ? "index.html" : "auth.html";
       return res.end(
         readFileSync(new URL(file, import.meta.url), "utf8")
           .replace("{{invite}}", hosted ? "" : "hidden")
-          .replace("{{account}}", String(owner)),
+          .replace("{{account}}", String(owner))
+          .replace("{{storage}}", cloud ? "r2" : "local"),
       );
     }
     if (method === "GET" && Object.hasOwn(assets, path)) {
@@ -235,37 +244,56 @@ export const server = createServer(async (req, res) => {
       (req.headers["x-account"] && req.headers["x-account"] !== String(owner))
     )
       return send(401, "Sign in again");
+    if (
+      cloud &&
+      path === "/api/upload" &&
+      method === "POST" &&
+      req.headers["x-journal"] === "1"
+    ) {
+      return send(
+        200,
+        await storage.upload(
+          owner,
+          req.headers["x-image-type"],
+          Number(req.headers["x-image-size"]),
+        ),
+      );
+    }
     const match = path.match(/^\/api\/trades(?:\/(\d+))?$/);
     if (!match) return send(404, "Unknown route");
     const id = Number(match[1]);
-    if (match[1] && !id) return send(404, "Invalid ID");
-    if (method === "GET" && !id)
+    if (match[1] && (!id || id > 2147483647)) return send(404, "Invalid ID");
+    if (method === "GET" && !id) {
+      const records = await query(
+        "SELECT id,body,json_array_length(images) AS count FROM trades WHERE owner=? ORDER BY id DESC",
+        owner,
+      );
       return send(
         200,
-        db
-          .prepare(
-            "SELECT id,body,json_array_length(images) AS count FROM trades WHERE owner=? ORDER BY id DESC",
+        records.map(({ body, ...meta }) => ({ ...JSON.parse(body), ...meta })),
+      );
+    }
+    const previous = id
+      ? (
+          await query(
+            "SELECT images FROM trades WHERE id=? AND owner=?",
+            id,
+            owner,
           )
-          .all(owner)
-          .map(({ body, ...meta }) => ({ ...JSON.parse(body), ...meta })),
-      );
-    if (
-      id &&
-      !db.prepare("SELECT id FROM trades WHERE id=? AND owner=?").get(id, owner)
-    )
-      return send(404, "Trade missing");
+        )[0]
+      : null;
+    if (id && !previous) return send(404, "Trade missing");
+    const old = previous ? JSON.parse(previous.images) : [];
     if (method === "GET")
-      return send(
-        200,
-        JSON.parse(
-          db
-            .prepare("SELECT images FROM trades WHERE id=? AND owner=?")
-            .get(id, owner).images,
-        ),
-      );
+      return send(200, cloud ? await storage.links(old) : old);
     if (req.headers["x-journal"] !== "1") return send(403, "Request rejected");
     if (method === "DELETE" && id) {
-      db.prepare("DELETE FROM trades WHERE id=? AND owner=?").run(id, owner);
+      const [removed] = await query(
+        "DELETE FROM trades WHERE id=? AND owner=? RETURNING images",
+        id,
+        owner,
+      );
+      if (cloud && removed) await storage.discard(JSON.parse(removed.images));
       return send(200, true);
     }
     if (method !== (id ? "PUT" : "POST"))
@@ -278,7 +306,8 @@ export const server = createServer(async (req, res) => {
       chunks.push(chunk);
     }
     const t = JSON.parse(Buffer.concat(chunks));
-    validate(t);
+    validate(t, owner);
+    if (cloud) await storage.verify(t.images.filter((k) => !old.includes(k)));
     const { images, symbol, date, entry, exit, side, qty, fees, notes, setup } =
       t;
     const args = [
@@ -302,27 +331,30 @@ export const server = createServer(async (req, res) => {
       JSON.stringify(images),
     ];
     if (id) {
-      if (
-        !db
-          .prepare("UPDATE trades SET body=?, images=? WHERE id=? AND owner=?")
-          .run(...args, id, owner).changes
-      )
-        return send(404, "Trade missing");
+      const [updated] = await query(
+        "UPDATE trades SET body=?, images=? WHERE id=? AND owner=? RETURNING id",
+        ...args,
+        id,
+        owner,
+      );
+      if (!updated) return send(404, "Trade missing");
+      if (cloud) await storage.discard(old.filter((k) => !images.includes(k)));
       return send(200, id);
     }
-    send(
-      201,
-      db
-        .prepare("INSERT INTO trades(body,images,owner) VALUES(?,?,?)")
-        .run(...args, owner).lastInsertRowid,
+    const [created] = await query(
+      "INSERT INTO trades(body,images,owner) VALUES(?,?,?) RETURNING id",
+      ...args,
+      owner,
     );
+    send(201, created.id);
   } catch (e) {
     if (e instanceof RangeError || e instanceof SyntaxError)
       return send(400, "Check your trade fields and screenshots");
     console.error(e.message);
     send(500, "Database or server error");
   }
-});
+}
+export const server = createServer(handler);
 if (import.meta.main)
   server.listen(Number(PORT), password ? "0.0.0.0" : "127.0.0.1", () =>
     console.log("Tradefolio on port", server.address().port),

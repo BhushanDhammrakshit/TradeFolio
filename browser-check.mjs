@@ -5,6 +5,8 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "trade-ui-"));
 delete process.env.JOURNAL_PASSWORD;
+delete process.env.DATABASE_URL;
+delete process.env.VERCEL;
 const { server } = await import("./server.js");
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 try {

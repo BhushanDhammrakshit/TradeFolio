@@ -541,7 +541,7 @@ function photos() {
   $("#photos").innerHTML = images
     .map(
       (s, i) =>
-        `<div><img src="${s}" alt="Screenshot ${i + 1}" data-view="${i}"><button type="button" data-drop="${i}">Remove</button></div>`,
+        `<div><img src="${esc(s.url ?? s)}" alt="Screenshot ${i + 1}" data-view="${i}"><button type="button" data-drop="${i}">Remove</button></div>`,
     )
     .join("");
 }
@@ -665,7 +665,7 @@ async function addImages(files) {
 on("#photos", (e) => {
   const { view, drop } = e.target.dataset;
   if (view != null) {
-    $("#viewer img").src = images[view];
+    $("#viewer img").src = images[view].url ?? images[view];
     $("#viewer").showModal();
   }
   if (drop != null) {
@@ -674,6 +674,31 @@ on("#photos", (e) => {
   }
 });
 on("#viewer button", () => $("#viewer").close());
+async function uploadImage(image) {
+  if (image.key) return image.key;
+  const file = await (await fetch(image)).blob();
+  const ticket = await fetch("/api/upload", {
+    method: "POST",
+    headers: {
+      "X-Journal": "1",
+      "X-Account": document.body.dataset.account,
+      "X-Image-Type": file.type,
+      "X-Image-Size": String(file.size),
+    },
+  });
+  if (!ticket.ok)
+    throw Error(
+      "Cannot start screenshot upload. Check your session and R2 settings.",
+    );
+  const { url, key } = await ticket.json();
+  const result = await fetch(url, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": file.type },
+  });
+  if (!result.ok) throw Error("Screenshot upload failed. Try again.");
+  return key;
+}
 async function persist(remove) {
   if (editing && demo) return;
   const t = readTrade();
@@ -683,6 +708,8 @@ async function persist(remove) {
     return alert("Enter a symbol and positive quantity.");
   $("#save").disabled = $("#remove").disabled = true;
   try {
+    if (!remove && document.body.dataset.storage === "r2")
+      t.images = await Promise.all(t.images.map(uploadImage));
     const id = await api(
       editing ? "/" + editing.id : "",
       remove ? "DELETE" : editing ? "PUT" : "POST",

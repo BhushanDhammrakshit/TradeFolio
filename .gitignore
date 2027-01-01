@@ -6,3 +6,5 @@ data/
 *-ui.png
 login.png
 signup.png
+.env.*
+.vercel/
