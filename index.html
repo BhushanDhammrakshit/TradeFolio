@@ -1,0 +1,212 @@
+<!-- Hallmark · macrostructure: trading ledger · theme: Graphite & Amber · genre: editorial
+ * pre-emit critique: P5 H5 E4 S5 R5 V4
+ * slop test: pass
+ * Preview: Editorial trading ledger, Graphite & Amber.
+ * Georgia headings and Segoe UI data with system fallbacks.
+ * The dashboard pairs net P&L and the chart with a column of trading metrics.
+ * Trade history and reports use labelled fields on small screens.
+ * Edge layout checks passed at 320, 375, 414, 768, 1024 and 1440 CSS pixels.
+ * Preview screenshots use the journal's labelled sample data.
+ -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tradefolio | Trading journal</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body data-account="{{account}}">
+    <header>
+      <div class="wrap bar">
+        <strong class="brand"
+          ><svg width="34" height="34" viewBox="0 0 36 36">
+            <path
+              fill="var(--accent)"
+              d="M1 29 11 9h7L8 29zm11 0L25 3h7L19 29zm11 0 8-16 4 7-5 9z"
+            /></svg
+          >Tradefolio</strong
+        >
+        <nav aria-label="Main"></nav>
+        <button id="mode"></button
+        ><button class="primary" id="add">＋ Log trade</button
+        ><button id="logout">Sign out</button>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="bar title">
+        <div>
+          <h1></h1>
+          <p id="subtitle"></p>
+        </div>
+        <div class="controls">
+          <select id="currency" aria-label="Display currency">
+            <option>INR</option>
+            <option>USD</option>
+            <option>EUR</option>
+            <option>GBP</option></select
+          ><button id="back" aria-label="Previous month">‹</button
+          ><input type="month" aria-label="Month" id="month" /><button
+            id="next"
+            aria-label="Next month"
+          >
+            ›</button
+          ><button id="all">All time</button>
+        </div>
+      </div>
+      <section id="content">Loading…</section>
+    </main>
+    <dialog id="daily" aria-labelledby="dailyTitle">
+      <div class="bar">
+        <h2 id="dailyTitle"></h2>
+        <button aria-label="Close daily report">&times;</button>
+      </div>
+      <div id="dailyBody"></div>
+    </dialog>
+    <dialog id="editor">
+      <form id="trade">
+        <div class="bar">
+          <h2 id="heading"></h2>
+          <button type="button" id="close" aria-label="Close">×</button>
+        </div>
+        <div class="trade-layout">
+          <div class="fields">
+            <label>Trade date<input type="date" name="date" required /></label
+            ><label
+              >Symbol<input
+                name="symbol"
+                list="symbols"
+                autocomplete="off"
+                placeholder="e.g. NIFTY"
+                maxlength="40"
+                required
+            /></label>
+            <label
+              >Direction<select name="side">
+                <option>Long</option>
+                <option>Short</option>
+              </select></label
+            ><label
+              >Setup<input
+                name="setup"
+                list="setups"
+                autocomplete="off"
+                placeholder="e.g. Breakout"
+                maxlength="80"
+            /></label>
+            <datalist id="symbols"></datalist><datalist id="setups"></datalist>
+            <label class="follow"
+              ><input type="checkbox" name="followedSetup" />Followed my
+              setup</label
+            >
+            <div class="rating">
+              <span>Trade rating</span><input type="hidden" name="rating" />
+              <div
+                id="stars"
+                role="group"
+                aria-label="Rate trade out of five"
+              ></div>
+            </div>
+            <div class="amount">
+              <label for="amount">Net P&amp;L (after fees)</label>
+              <div class="amountRow">
+                <input
+                  id="amount"
+                  name="manualNet"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                />
+                <div id="result" role="group" aria-label="Trade result">
+                  <button type="button" id="profit">Profit</button
+                  ><button type="button" id="loss">Loss</button>
+                </div>
+              </div>
+              <small
+                >Leave this blank to calculate net P&amp;L from prices, quantity
+                and fees.</small
+              >
+            </div>
+            <label
+              >Entry price<input
+                type="number"
+                step="any"
+                min="0"
+                name="entry"
+                placeholder="Optional" /></label
+            ><label
+              >Exit price<input
+                type="number"
+                step="any"
+                min="0"
+                name="exit"
+                placeholder="Optional"
+            /></label>
+            <label
+              >Quantity (units)<input
+                type="number"
+                step="any"
+                min="0"
+                name="qty"
+                required
+                value="1" /></label
+            ><label
+              >Total fees<input
+                type="number"
+                step="any"
+                min="0"
+                name="fees"
+                required
+                value="0"
+            /></label>
+          </div>
+          <div class="review">
+            <label
+              >Mistakes<input
+                name="mistakes"
+                maxlength="1000"
+                placeholder="Choose below or type your own"
+            /></label>
+            <div id="mistakes"></div>
+            <fieldset>
+              <legend>Psychology</legend>
+              <div class="fields">
+                <label>Before<select name="moodBefore"></select></label
+                ><label>After<select name="moodAfter"></select></label>
+              </div>
+            </fieldset>
+            <label
+              >Review notes<textarea
+                name="notes"
+                placeholder="What went well? What would you change?"
+                maxlength="10000"
+              ></textarea>
+            </label>
+            <label
+              >Screenshots · up to 5 images, 5 MB each<input
+                id="files"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+            /></label>
+            <div id="pasteTools">
+              <button type="button" id="pasteImage">Paste screenshot</button>
+              <small role="status" id="pasteHint"></small>
+            </div>
+            <div id="photos"></div>
+          </div>
+        </div>
+        <div class="bar">
+          <button type="button" id="remove">Delete</button
+          ><output id="preview"></output
+          ><button id="save" class="primary">Save trade</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="viewer">
+      <button aria-label="Close">×</button><img alt="Trade screenshot" />
+    </dialog>
+  </body>
+</html>

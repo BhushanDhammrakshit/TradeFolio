@@ -1,0 +1,10 @@
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+const email = process.argv[2]?.trim().toLowerCase();
+if (!email) throw Error("Specify the journal owner's email.");
+const db = new DatabaseSync(join(process.env.DATA_DIR || "data", "journal.sqlite"));
+const account = db.prepare("SELECT id FROM accounts WHERE email=?").get(email);
+if (!account) throw Error("Create the account before assigning trades.");
+const result = db.prepare("UPDATE trades SET owner=? WHERE owner IS NULL").run(account.id);
+console.log("Trades assigned", result.changes);
+db.close();

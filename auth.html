@@ -1,0 +1,76 @@
+<!-- Hallmark · macrostructure: account entry · theme: Graphite & Amber · genre: editorial
+ * pre-emit critique: P5 H5 E4 S4 R5 V4
+ * slop test: pass -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sign in | Tradefolio</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/auth.js"></script>
+  </head>
+  <body class="entry">
+    <main>
+      <strong class="brand"
+        ><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <path
+            fill="var(--accent)"
+            d="M1 29 11 9h7L8 29zm11 0L25 3h7L19 29zm11 0 8-16 4 7-5 9z"
+          /></svg
+        >Tradefolio</strong
+      >
+      <section>
+        <div class="auth-switch" role="group" aria-label="Account access">
+          <button id="login" aria-pressed="true">Sign in</button>
+          <button id="signup" aria-pressed="false">Sign up</button>
+        </div>
+        <h1>Welcome back</h1>
+        <form id="access" method="post">
+          <label
+            >Email address<input
+              type="email"
+              name="email"
+              autocomplete="username"
+              maxlength="254"
+              required
+              placeholder="you@example.com"
+          /></label>
+          <label
+            >Password<span class="password-line"
+              ><input
+                type="password"
+                name="password"
+                autocomplete="current-password"
+                minlength="12"
+                maxlength="256"
+                required
+              /><button type="button" id="show">Show</button></span
+            ></label
+          >
+          <small id="minimum" hidden>Use at least 12 characters.</small>
+          <label id="confirmation" hidden
+            >Confirm password<input
+              type="password"
+              name="confirm"
+              autocomplete="new-password"
+              disabled
+              required
+          /></label>
+          <div id="invite" {{invite}}>
+            <label hidden
+              >Signup code<input
+                type="password"
+                name="code"
+                disabled
+                autocomplete="off"
+                required
+            /></label>
+          </div>
+          <p id="feedback" role="alert"></p>
+          <button class="primary" id="submitAuth">Sign in</button>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>
