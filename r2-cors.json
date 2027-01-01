@@ -1,8 +1,0 @@
-[
-  {
-    "AllowedOrigins": ["https://YOUR-PROJECT.vercel.app"],
-    "AllowedMethods": ["PUT", "GET", "HEAD"],
-    "AllowedHeaders": ["Content-Type"],
-    "MaxAgeSeconds": 3600
-  }
-]

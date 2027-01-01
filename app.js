@@ -688,7 +688,7 @@ async function uploadImage(image) {
   });
   if (!ticket.ok)
     throw Error(
-      "Cannot start screenshot upload. Check your session and R2 settings.",
+      "Cannot start screenshot upload. Check your session and Neon Storage settings.",
     );
   const { url, key } = await ticket.json();
   const result = await fetch(url, {
@@ -708,7 +708,7 @@ async function persist(remove) {
     return alert("Enter a symbol and positive quantity.");
   $("#save").disabled = $("#remove").disabled = true;
   try {
-    if (!remove && document.body.dataset.storage === "r2")
+    if (!remove && document.body.dataset.storage === "neon")
       t.images = await Promise.all(t.images.map(uploadImage));
     const id = await api(
       editing ? "/" + editing.id : "",

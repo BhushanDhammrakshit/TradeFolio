@@ -8,15 +8,31 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
 const {
-  R2_ACCOUNT_ID,
-  R2_BUCKET: Bucket,
-  R2_ACCESS_KEY_ID: accessKeyId,
-  R2_SECRET_ACCESS_KEY: secretAccessKey,
+  NEON_STORAGE_ENDPOINT,
+  NEON_STORAGE_REGION: region,
+  NEON_STORAGE_BUCKET: Bucket,
+  NEON_STORAGE_ACCESS_KEY_ID: accessKeyId,
+  NEON_STORAGE_SECRET_ACCESS_KEY: secretAccessKey,
 } = process.env;
-export const endpoint =
-  "https://" + R2_ACCOUNT_ID + ".r2.cloudflarestorage.com";
+const branch = new URL(NEON_STORAGE_ENDPOINT);
+if (
+  branch.protocol !== "https:" ||
+  !branch.hostname.endsWith(".neon.tech") ||
+  !branch.hostname.includes(".storage.") ||
+  branch.pathname !== "/" ||
+  branch.username ||
+  branch.password ||
+  branch.search ||
+  branch.hash ||
+  branch.port
+) {
+  throw new Error(
+    "Use the Neon branch Storage endpoint without a bucket or path.",
+  );
+}
+export const endpoint = branch.origin;
 const client = new S3Client({
-  region: "auto",
+  region,
   endpoint,
   forcePathStyle: true,
   credentials: { accessKeyId, secretAccessKey },
@@ -81,7 +97,7 @@ export async function discard(keys) {
     keys.map((Key) =>
       client
         .send(new DeleteObjectCommand({ Bucket, Key }))
-        .catch(() => console.error("R2 cleanup failed", Key)),
+        .catch(() => console.error("Neon Storage cleanup failed", Key)),
     ),
   );
 }

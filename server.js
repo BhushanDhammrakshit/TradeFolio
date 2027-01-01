@@ -14,14 +14,15 @@ const missing =
   cloud &&
   [
     "DATABASE_URL",
-    "R2_ACCOUNT_ID",
-    "R2_BUCKET",
-    "R2_ACCESS_KEY_ID",
-    "R2_SECRET_ACCESS_KEY",
+    "NEON_STORAGE_ENDPOINT",
+    "NEON_STORAGE_REGION",
+    "NEON_STORAGE_BUCKET",
+    "NEON_STORAGE_ACCESS_KEY_ID",
+    "NEON_STORAGE_SECRET_ACCESS_KEY",
     "JOURNAL_PASSWORD",
   ].filter((key) => !process.env[key]);
 const query = missing?.length ? null : await connect(DATA_DIR, cloud);
-const storage = cloud ? await import("./storage.js") : null;
+const storage = cloud && !missing.length ? await import("./storage.js") : null;
 const assets = {
   "/auth.js": ["text/javascript", "auth.js"],
   "/": ["text/html", "index.html"],
@@ -231,7 +232,7 @@ export async function handler(req, res) {
         readFileSync(new URL(file, import.meta.url), "utf8")
           .replace("{{invite}}", hosted ? "" : "hidden")
           .replace("{{account}}", String(owner))
-          .replace("{{storage}}", cloud ? "r2" : "local"),
+          .replace("{{storage}}", cloud ? "neon" : "local"),
       );
     }
     if (method === "GET" && Object.hasOwn(assets, path)) {

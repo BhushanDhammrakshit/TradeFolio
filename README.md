@@ -1,27 +1,28 @@
 # Tradefolio
 
-## Vercel deployment with Neon and Cloudflare R2
+## Vercel deployment with Neon Postgres and Neon Object Storage
 
 The frontend and Node API deploy from this repository as one Vercel project. The database and images live outside Vercel. No local accounts, trades, or sessions are copied during deployment.
 
 1. In Neon, choose a database and branch for production. Run [schema.sql](schema.sql) in the SQL Editor on that branch. The script creates a dedicated tradefolio schema. Use **Connect** to copy the pooled PostgreSQL URL with SSL enabled.
-2. Create a private Cloudflare R2 bucket in the default jurisdiction, for example tradefolio-screenshots. Keep public access disabled. Create an R2 API token with Object Read and Write access restricted to this bucket. Save its S3 Access Key ID and Secret Access Key.
+2. Enable Object Storage and create a **private** bucket named tradefolio-screenshots on the same Neon branch. In Connect > Storage, choose Parameters only. Use a storage credential with storage:read and storage:write scopes. Copy the values using the mapping below. The AWS labels describe S3 compatibility. No AWS account is needed. Rotate credentials before expiry.
 3. Import this project's GitHub repository into Vercel. Use the directory containing vercel.json as the root. Choose Other and Node 24.x. Leave build and install commands at their defaults. The public folder is intentionally empty. The Node function serves the app and API.
 4. Add these server environment variables under Project Settings > Environment Variables. Use production scope and redeploy after changes. Do not commit credentials. Use separate storage and secrets for preview deployments.
 
 | Variable | Value |
 | --- | --- |
 | DATABASE_URL | Neon pooled connection string, including SSL options |
-| R2_ACCOUNT_ID | Cloudflare account ID, not the token ID |
-| R2_BUCKET | Private bucket name |
-| R2_ACCESS_KEY_ID | R2 S3 Access Key ID |
-| R2_SECRET_ACCESS_KEY | R2 S3 Secret Access Key |
+| NEON_STORAGE_ENDPOINT | AWS_ENDPOINT_URL_S3 from Connect > Storage, with https:// and no bucket path |
+| NEON_STORAGE_REGION | AWS_REGION from Storage, e.g. us-east-2 for Ohio |
+| NEON_STORAGE_BUCKET | tradefolio-screenshots |
+| NEON_STORAGE_ACCESS_KEY_ID | AWS_ACCESS_KEY_ID from Storage |
+| NEON_STORAGE_SECRET_ACCESS_KEY | AWS_SECRET_ACCESS_KEY from Storage |
 | JOURNAL_PASSWORD | A long random private signup code. Each user chooses a separate password. |
 
-5. In R2 > bucket > Settings > CORS policy, paste [r2-cors.json](r2-cors.json) after replacing the example origin with your exact HTTPS production origin, without a trailing slash. Include a custom domain in AllowedOrigins if used. Keep each deployment's database and bucket paired. Do not share one bucket across different databases.
+5. Verify that bucket CORS allows PUT with Content-Type from the Vercel origin. See [Neon CORS](https://neon.com/docs/storage/s3-compatibility#cors). To restrict access to specific browser origins, replace the placeholder in [neon-cors.json](neon-cors.json) and apply the rules with PutBucketCors. Use a separate Neon branch and its matching credentials for previews.
 6. Visit the deployed URL, sign up using the signup code and log a test trade with a screenshot. Reload, open Trade History and verify the screenshot. Delete the test trade and check that the bucket object was removed. Confirm sign-out and sign-in.
 
-The browser uploads directly to R2 using five-minute signed PUT links. Image previews use 15-minute signed GET links. Reopen the trade to refresh expired links. Avoid sharing these links. Interrupted uploads or failed object deletions can leave unreferenced files in R2. Back up both Neon and R2. The in-process login throttle is per function instance. Configure a Vercel firewall rate limit for the login and signup routes before allowing broad access.
+The browser uploads directly to Neon Object Storage using five-minute signed PUT links. Image previews use 15-minute signed GET links. Reopen the trade to refresh expired links. Avoid sharing these links. Interrupted uploads or failed object deletions can leave unreferenced files in Neon Object Storage. Back up both Postgres and the bucket. The in-process login throttle is per function instance. Configure a Vercel firewall rate limit for the login and signup routes before allowing broad access.
 
 ## Local use
 

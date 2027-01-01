@@ -15,10 +15,12 @@ test("Vercel route, PostgreSQL and private screenshot references", async (t) => 
   Object.assign(process.env, {
     VERCEL: "1",
     DATABASE_URL: "postgres://local.invalid",
-    R2_ACCOUNT_ID: "test",
-    R2_BUCKET: "test",
-    R2_ACCESS_KEY_ID: "test",
-    R2_SECRET_ACCESS_KEY: "test",
+    NEON_STORAGE_ENDPOINT:
+      "https://br-test.storage.c-1.us-east-2.aws.neon.tech",
+    NEON_STORAGE_REGION: "us-east-2",
+    NEON_STORAGE_BUCKET: "test",
+    NEON_STORAGE_ACCESS_KEY_ID: "test",
+    NEON_STORAGE_SECRET_ACCESS_KEY: "test",
     JOURNAL_PASSWORD: "sample",
   });
   t.mock.method(pg.Pool.prototype, "query", (sql, args) =>
@@ -59,8 +61,16 @@ test("Vercel route, PostgreSQL and private screenshot references", async (t) => 
     password: "example-test-1",
     code: "sample",
   });
-  assert.match(await request(""), /data-storage="r2"/);
+  assert.match(await request(""), /data-storage="neon"/);
   const { key, url } = await request("api/upload", "POST");
+  const signed = new URL(url);
+  assert.equal(signed.origin, process.env.NEON_STORAGE_ENDPOINT);
+  assert.equal(signed.pathname, "/test/" + key);
+  assert.match(
+    signed.searchParams.get("X-Amz-Credential"),
+    /\/us-east-2\/s3\/aws4_request$/,
+  );
+  assert.equal(signed.searchParams.get("X-Amz-Expires"), "300");
   assert.ok(
     new URL(url).searchParams
       .get("X-Amz-SignedHeaders")
@@ -86,7 +96,10 @@ test("Vercel route, PostgreSQL and private screenshot references", async (t) => 
   const id = await request("api/trades", "POST", trade, 201);
   const path = "api/trades/" + id;
   assert.equal((await request("api/trades"))[0].count, 1);
-  assert.equal((await request(path))[0].key, key);
+  const [preview] = await request(path);
+  assert.equal(preview.key, key);
+  assert.equal(new URL(preview.url).origin, signed.origin);
+  assert.equal(new URL(preview.url).searchParams.get("X-Amz-Expires"), "900");
   await request(path, "PUT", { ...trade, images: [] });
   assert.deepEqual(deleted, [key]);
   await request(path, "DELETE");
