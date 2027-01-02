@@ -77,30 +77,61 @@
         </div>
         <div class="trade-layout">
           <div class="fields">
-            <label>Trade date<input type="date" name="date" required /></label
-            ><label
-              >Symbol<input
-                name="symbol"
-                list="symbols"
-                autocomplete="off"
-                placeholder="e.g. NIFTY"
-                maxlength="40"
-                required
-            /></label>
+            <label>Trade date<input type="date" name="date" required /></label>
+            <div class="history-field">
+              <label for="symbol">Symbol</label>
+              <div class="history-input">
+                <input
+                  id="symbol"
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-autocomplete="list"
+                  aria-controls="symbols"
+                  name="symbol"
+                  autocomplete="off"
+                  placeholder="e.g. NIFTY"
+                  maxlength="40"
+                  required
+                />
+                <div
+                  id="symbols"
+                  class="suggestions"
+                  role="listbox"
+                  aria-label="Symbol history"
+                  hidden
+                ></div>
+              </div>
+            </div>
             <label
               >Direction<select name="side">
                 <option>Long</option>
                 <option>Short</option>
               </select></label
-            ><label
-              >Setup<input
-                name="setup"
-                list="setups"
-                autocomplete="off"
-                placeholder="e.g. Breakout"
-                maxlength="80"
-            /></label>
-            <datalist id="symbols"></datalist><datalist id="setups"></datalist>
+            >
+            <div class="history-field">
+              <label for="setup">Setup</label>
+              <div class="history-input">
+                <input
+                  id="setup"
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-autocomplete="list"
+                  aria-controls="setups"
+                  name="setup"
+                  autocomplete="off"
+                  placeholder="e.g. Breakout"
+                  maxlength="80"
+                />
+                <div
+                  id="setups"
+                  class="suggestions"
+                  role="listbox"
+                  aria-label="Setup history"
+                  hidden
+                ></div>
+              </div>
+            </div>
+
             <label class="follow"
               ><input type="checkbox" name="followedSetup" />Followed my
               setup</label

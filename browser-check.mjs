@@ -81,8 +81,16 @@ try {
   assert.match(await p.innerText("#daily"), /TEST/);
   await p.keyboard.press("Escape");
   await p.click("#add");
-  assert.equal(await p.getAttribute("#symbols option", "value"), "TEST");
-  assert.equal(await p.getAttribute("#setups option", "value"), "Breakout");
+  await p.fill("#symbol", "te");
+  await p.press("#symbol", "ArrowDown");
+  await p.press("#symbol", "Enter");
+  assert.equal(await p.inputValue("#symbol"), "TEST");
+  await p.click("#setup");
+  await p.press("#setup", "Escape");
+  assert.equal(await p.isVisible("#setups"), false);
+  await p.click("#setup");
+  await p.click('#setups [role="option"]');
+  assert.equal(await p.inputValue("#setup"), "Breakout");
   await p.click("#close");
   await p.click("nav >> text=Trade History");
   await p.click("text=TEST");

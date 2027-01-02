@@ -513,8 +513,16 @@ textarea {
 #amount {
   flex: 1;
 }
-#tradeCurrency {
-  display: flex;
+#tradeCurrency,
+#result {
+  --segments: 2;
+  --highlight: var(--accent);
+  --offset: 0%;
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0;
   padding: 3px;
   background: var(--base);
   border: 1px solid var(--line);
@@ -527,8 +535,43 @@ textarea {
   color: var(--muted);
   font-size: 13px;
 }
-#tradeCurrency [aria-pressed="true"] {
-  background: var(--accent);
+#tradeCurrency:has(button:nth-child(n + 3):not([hidden])) {
+  --segments: 3;
+}
+#result {
+  --highlight: var(--mint);
+}
+#result:has(#loss[aria-pressed="true"]) {
+  --highlight: var(--pink);
+}
+:is(#tradeCurrency, #result):has(button:nth-child(2)[aria-pressed="true"]) {
+  --offset: 100%;
+}
+#tradeCurrency:has(button:nth-child(n + 3)[aria-pressed="true"]) {
+  --offset: 200%;
+}
+:is(#tradeCurrency, #result)::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--segments));
+  border-radius: 4px;
+  background-color: var(--highlight);
+  transform: translateX(var(--offset));
+  pointer-events: none;
+}
+:is(#tradeCurrency, #result) button {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#tradeCurrency, #result)::before {
+    transition: transform 220ms cubic-bezier(.22,.75,.25,1), background-color 200ms ease;
+  }
+  :is(#tradeCurrency, #result) button {
+    transition: color 160ms ease;
+  }
+}
+:is(#tradeCurrency, #result) button[aria-pressed="true"] {
   color: var(--base);
 }
 @media (max-width: 1000px) {
@@ -540,19 +583,9 @@ textarea {
   #result {
     grid-column: 1/-1;
   }
-  #result button {
-    flex: 1;
-  }
   #tradeCurrency button {
     padding-inline: 5px;
   }
-}
-#result {
-  gap: 2px;
-  padding: 3px;
-  background: var(--base);
-  border: 1px solid var(--line);
-  border-radius: 5px;
 }
 #result button {
   padding: 7px 14px;
@@ -560,14 +593,6 @@ textarea {
   color: var(--muted);
   border: none;
   border-radius: 3px;
-}
-#profit[aria-pressed="true"] {
-  background: var(--mint);
-  color: var(--base);
-}
-#loss[aria-pressed="true"] {
-  background: var(--pink);
-  color: var(--base);
 }
 #files {
   border: 1px dashed var(--muted);
@@ -1246,4 +1271,61 @@ input[type="number"]::-webkit-outer-spin-button {
   .entry section {
     padding: 0 20px 22px;
   }
+}
+
+.history-field {
+  margin: 8px 0;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.history-field label {
+  margin: 0;
+}
+.history-input {
+  position: relative;
+  min-width: 0;
+}
+.suggestions {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + 6px) 0 auto;
+  padding: 4px;
+  max-height: min(210px, 32dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 22px var(--veil);
+  border-radius: 6px;
+  scrollbar-color: var(--neutral) var(--panel);
+  scrollbar-width: thin;
+}
+.suggestions [role="option"] {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 10px;
+  font-size: 14px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.suggestions [role="option"]::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--muted), var(--muted)) 5px 2px/1px 4px no-repeat,
+    linear-gradient(var(--muted), var(--muted)) 5px 5px/3px 1px no-repeat;
+}
+.suggestions [role="option"]:hover,
+.suggestions [aria-selected="true"] {
+  color: var(--accent);
+  background: var(--hover);
 }

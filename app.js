@@ -528,17 +528,85 @@ for (let i = 1; i <= 5; i++) {
   };
   $("#stars").append(star);
 }
-function suggestions(key) {
-  const list = $("#" + key + "s"),
-    seen = new Set();
-  list.replaceChildren();
-  for (const trade of real) {
-    const value = trade[key]?.trim();
-    if (!value || seen.has(value.toLowerCase())) continue;
-    seen.add(value.toLowerCase());
-    list.append(new Option(value, value));
+function setupHistory(key) {
+  const input = fields[key],
+    list = $("#" + key + "s");
+  let active = -1;
+  function close() {
+    active = -1;
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
   }
+  function open() {
+    close();
+    const term = input.value.trim().toLowerCase(),
+      seen = new Set();
+    list.replaceChildren();
+    for (const trade of real) {
+      const value = trade[key]?.trim();
+      if (!value) continue;
+      const lower = value.toLowerCase();
+      if (seen.has(lower) || !lower.includes(term)) continue;
+      seen.add(lower);
+      const option = document.createElement("div");
+      option.id = key + "-choice-" + seen.size;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", "false");
+      option.textContent = value;
+      list.append(option);
+    }
+    if (!list.childElementCount) return;
+    list.hidden = false;
+    list.scrollTop = 0;
+    input.setAttribute("aria-expanded", "true");
+  }
+  function choose(option) {
+    input.value = option.textContent;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    close();
+  }
+  input.addEventListener("focus", open);
+  input.addEventListener("click", () => {
+    if (list.hidden) open();
+  });
+  input.addEventListener("input", open);
+  input.addEventListener("blur", close);
+  editor.addEventListener("close", close);
+  list.addEventListener("mousedown", (e) => e.preventDefault());
+  list.addEventListener("click", (e) => {
+    const option = e.target.closest('[role="option"]');
+    if (option) choose(option);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (list.hidden) open();
+      if (list.hidden) return;
+      e.preventDefault();
+      const options = list.children;
+      if (active >= 0) options[active].setAttribute("aria-selected", "false");
+      active =
+        e.key === "ArrowDown"
+          ? (active + 1) % options.length
+          : active <= 0
+            ? options.length - 1
+            : active - 1;
+      const option = options[active];
+      option.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      choose(list.children[active]);
+    } else if (e.key === "Escape" && !list.hidden) {
+      e.preventDefault();
+      close();
+    }
+  });
 }
+setupHistory("symbol");
+setupHistory("setup");
 function readTrade() {
   const t = Object.fromEntries(new FormData(form));
   for (const k of ["entry", "exit", "manualNet", "fees", "qty"])
@@ -579,8 +647,7 @@ async function openTrade(t) {
       if (el.type === "checkbox") el.checked = !!t?.[el.name];
       else if (t) el.value = t[el.name] ?? "";
     }
-    suggestions("symbol");
-    suggestions("setup");
+
     syncReview();
     for (const button of document.querySelectorAll(
       "#mistakes button,#stars button",
