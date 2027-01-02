@@ -59,9 +59,9 @@ const number = (x, compact = false) =>
       ? { notation: "compact", maximumFractionDigits: 1 }
       : { maximumFractionDigits: 2 },
   );
-const money = (x, signed = true) =>
+const money = (x, signed = true, unit = currency.value) =>
   (x < 0 ? "−" : signed && x > 0 ? "+" : "") +
-  { INR: "₹", USD: "$", GBP: "£", EUR: "€" }[currency.value] +
+  { INR: "₹", USD: "$", GBP: "£", EUR: "€" }[unit] +
   number(x);
 const group = (a, key) => Object.entries(Object.groupBy(a, key));
 function sample() {
@@ -339,7 +339,10 @@ function reportView() {
 function render() {
   $("#all").hidden = page === 3;
   if (page === 3) all = false;
-  rows = (demo ? sample() : real)
+  rows = (
+    demo ? sample().map((t) => ({ ...t, currency: currency.value })) : real
+  )
+    .filter((t) => t.currency === currency.value)
     .filter((t) => all || t.date.startsWith(month.value))
     .sort((a, b) => b.date.localeCompare(a.date));
   $("nav").innerHTML = pages
@@ -381,6 +384,7 @@ function exportCSV() {
   const keys = [
     "date",
     "symbol",
+    "currency",
     "side",
     "setup",
     "entry",
@@ -410,6 +414,22 @@ function exportCSV() {
   a.download = (demo ? "sample-" : "") + "trades.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+let tradeCurrency;
+function selectUnit(unit) {
+  tradeCurrency = unit;
+  for (const button of document.querySelectorAll("[data-unit]")) {
+    button.setAttribute("aria-pressed", button.dataset.unit === unit);
+    button.hidden = !["INR", "USD", currency.value].includes(
+      button.dataset.unit,
+    );
+  }
+}
+for (const button of document.querySelectorAll("[data-unit]")) {
+  button.onclick = () => {
+    selectUnit(button.dataset.unit);
+    form.oninput();
+  };
 }
 function selectLoss(loss) {
   $("#loss").setAttribute("aria-pressed", String(loss));
@@ -527,6 +547,7 @@ function readTrade() {
     t.manualNet = -t.manualNet;
   t.symbol = t.symbol.trim().toUpperCase();
   t.setup = t.setup.trim();
+  t.currency = tradeCurrency;
   t.followedSetup = fields.followedSetup.checked;
   t.rating = t.rating ? Number(t.rating) : null;
   return { ...t, images };
@@ -535,7 +556,9 @@ form.oninput = () => {
   if ($("#save").hidden) return;
   const t = readTrade();
   $("#preview").classList.toggle("down", complete(t) && pnl(t) < 0);
-  $("#preview").textContent = complete(t) ? money(pnl(t)) : "";
+  $("#preview").textContent = complete(t)
+    ? money(pnl(t), true, t.currency)
+    : "";
 };
 function photos() {
   $("#photos").innerHTML = images
@@ -563,9 +586,12 @@ async function openTrade(t) {
       "#mistakes button,#stars button",
     ))
       button.disabled = !!(t && demo);
+    selectUnit(t?.currency ?? currency.value);
     selectLoss(t?.manualNet < 0);
     if (t?.manualNet != null) $("#amount").value = Math.abs(t.manualNet);
-    for (const button of document.querySelectorAll("#result button"))
+    for (const button of document.querySelectorAll(
+      "#result button, [data-unit]",
+    ))
       button.disabled = !!(t && demo);
     if (!t) form.elements.date.value = today();
     $("#heading").textContent = t
@@ -720,6 +746,7 @@ async function persist(remove) {
       const { images, ...fields } = t;
       real.unshift({ ...fields, id, count: images.length });
       month.value = t.date.slice(0, 7);
+      currency.value = localStorage.currency = t.currency;
       all = false;
     }
     demo = false;
@@ -791,7 +818,7 @@ currency.onchange = () => {
 };
 api()
   .then((a) => {
-    real = a;
+    real = a.map((t) => ({ ...t, currency: t.currency ?? "INR" }));
     switchMode(!a.length && localStorage.started !== "yes");
     localStorage.started = "yes";
   })

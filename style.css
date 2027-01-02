@@ -513,6 +513,40 @@ textarea {
 #amount {
   flex: 1;
 }
+#tradeCurrency {
+  display: flex;
+  padding: 3px;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+#tradeCurrency button {
+  border: 0;
+  padding: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+#tradeCurrency [aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--base);
+}
+@media (max-width: 1000px) {
+  #trade .amountRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  #result {
+    grid-column: 1/-1;
+  }
+  #result button {
+    flex: 1;
+  }
+  #tradeCurrency button {
+    padding-inline: 5px;
+  }
+}
 #result {
   gap: 2px;
   padding: 3px;

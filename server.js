@@ -147,6 +147,9 @@ function validate(t, owner) {
   );
   check(["Long", "Short"].includes(t.side));
   check(
+    t.currency == null || ["INR", "USD", "GBP", "EUR"].includes(t.currency),
+  );
+  check(
     /^\d{4}-\d\d-\d\d$/.test(t.date) &&
       new Date(t.date).toISOString().startsWith(t.date),
   );
@@ -317,6 +320,7 @@ export async function handler(req, res) {
         symbol,
         date,
         manualNet: t.manualNet,
+        currency: t.currency ?? "INR",
         followedSetup: t.followedSetup,
         rating: t.rating,
         mistakes: t.mistakes,

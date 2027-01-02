@@ -150,6 +150,35 @@ try {
   await p.click("#close");
   await p.click("nav >> text=Dashboard");
   assert.equal(await p.locator(".calendar,#list").count(), 0);
+  await p.click("#add");
+  await p.fill("[name=symbol]", "DOLLAR");
+  await p.fill("#amount", "15");
+  await p.click('[data-unit="USD"]');
+  assert.equal(await p.innerText("#preview"), "+$15");
+  for (const width of [320, 375, 414, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 820 });
+    assert.ok(
+      await p
+        .locator(".amountRow")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    );
+  }
+  await p.click("#save");
+  await p.waitForSelector("#editor", { state: "hidden" });
+  await p.reload();
+  await p.waitForSelector(".chart");
+  assert.equal(await p.innerText(".stat b"), "+$15");
+  await p.selectOption("#currency", "INR");
+  assert.match(await p.innerText(".stat b"), /₹75/);
+  await p.selectOption("#currency", "USD");
+  await p.click("nav >> text=Trade History");
+  await p.click("text=DOLLAR");
+  await p.waitForSelector("#editor");
+  assert.equal(
+    await p.getAttribute('[data-unit="USD"]', "aria-pressed"),
+    "true",
+  );
+  await p.click("#close");
   await p.click("#logout");
   await p.waitForSelector("#access");
   await p.fill("[name=email]", "test@example.com");

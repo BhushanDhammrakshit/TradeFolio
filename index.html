@@ -42,7 +42,11 @@
           <p id="subtitle"></p>
         </div>
         <div class="controls">
-          <select id="currency" aria-label="Display currency">
+          <select
+            id="currency"
+            aria-label="Filter trades by currency"
+            title="Filter trades by currency"
+          >
             <option>INR</option>
             <option>USD</option>
             <option>EUR</option>
@@ -120,6 +124,16 @@
                   step="0.01"
                   placeholder="0.00"
                 />
+                <div
+                  id="tradeCurrency"
+                  role="group"
+                  aria-label="Trade currency"
+                >
+                  <button type="button" data-unit="INR">₹ INR</button>
+                  <button type="button" data-unit="USD">$ USD</button>
+                  <button type="button" data-unit="EUR" hidden>€ EUR</button>
+                  <button type="button" data-unit="GBP" hidden>£ GBP</button>
+                </div>
                 <div id="result" role="group" aria-label="Trade result">
                   <button type="button" id="profit">Profit</button
                   ><button type="button" id="loss">Loss</button>
