@@ -293,7 +293,7 @@ function tradeTable(a) {
     a
       .map(
         (t) =>
-          `<tr data-id="${t.id}"><td data-label="Date">${t.date}</td><td data-label="Symbol"><strong>${esc(t.symbol)}</strong></td><td data-label="Side"><span class="badge ${t.side === "Long" ? "up" : "down"}">${t.side}</span></td><td data-label="Setup">${esc(t.setup || "–")}</td><td data-label="Qty">${t.qty}</td><td data-label="Entry">${t.entry ?? "&ndash;"}</td><td data-label="Exit">${t.exit ?? "&ndash;"}</td><td data-label="Net P&L" class="${tone(pnl(t))}">${money(pnl(t))}</td><td data-label="Images">${t.count ? icon(6) + " " + t.count : "–"}</td><td data-label=""><button class="link">${demo ? "View" : "Edit"}</button></td></tr>`,
+          `<tr data-id="${t.id}"><td data-label="Date">${t.date}</td><td data-label="Symbol"><strong>${esc(t.symbol)}</strong></td><td data-label="Side"><span class="badge ${t.side === "Long" ? "up" : "down"}">${t.side}</span></td><td data-label="Setup">${esc(t.setup || "–")}</td><td data-label="Qty">${t.qty}</td><td data-label="Entry">${t.entry ?? "&ndash;"}</td><td data-label="Exit">${t.exit ?? "&ndash;"}</td><td data-label="Net P&L" class="${tone(pnl(t))}">${money(pnl(t), true, t.currency)}</td><td data-label="Images">${t.count ? icon(6) + " " + t.count : "–"}</td><td data-label=""><button class="link">${demo ? "View" : "Edit"}</button></td></tr>`,
       )
       .join(""),
   );
@@ -337,12 +337,13 @@ function reportView() {
   );
 }
 function render() {
+  currency.hidden = page === 1;
   $("#all").hidden = page === 3;
   if (page === 3) all = false;
   rows = (
     demo ? sample().map((t) => ({ ...t, currency: currency.value })) : real
   )
-    .filter((t) => t.currency === currency.value)
+    .filter((t) => page === 1 || t.currency === currency.value)
     .filter((t) => all || t.date.startsWith(month.value))
     .sort((a, b) => b.date.localeCompare(a.date));
   $("nav").innerHTML = pages
@@ -420,9 +421,11 @@ function selectUnit(unit) {
   tradeCurrency = unit;
   for (const button of document.querySelectorAll("[data-unit]")) {
     button.setAttribute("aria-pressed", button.dataset.unit === unit);
-    button.hidden = !["INR", "USD", currency.value].includes(
-      button.dataset.unit,
-    );
+    button.hidden = ![
+      "INR",
+      "USD",
+      editing?.currency ?? currency.value,
+    ].includes(button.dataset.unit);
   }
 }
 for (const button of document.querySelectorAll("[data-unit]")) {
@@ -673,7 +676,7 @@ async function openTrade(t) {
     $("#files").disabled = $("#pasteImage").disabled = false;
     $("#save").disabled = false;
     $("#preview").classList.toggle("down", !!t && pnl(t) < 0);
-    $("#preview").textContent = t ? money(pnl(t)) : "";
+    $("#preview").textContent = t ? money(pnl(t), true, t.currency) : "";
     photos();
     editor.showModal();
   } catch (e) {

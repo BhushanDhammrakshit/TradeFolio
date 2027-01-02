@@ -180,6 +180,14 @@ try {
   assert.match(await p.innerText(".stat b"), /₹75/);
   await p.selectOption("#currency", "USD");
   await p.click("nav >> text=Trade History");
+  assert.equal(await p.isVisible("#currency"), false);
+  assert.equal(await p.locator("#list tr[data-id]").count(), 2);
+  assert.match(await p.innerText("#list"), /\u20b975/);
+  assert.match(await p.innerText("#list"), /\$15/);
+  await p.click("text=DIRECT");
+  await p.waitForSelector("#editor");
+  assert.match(await p.innerText("#preview"), /\u20b975/);
+  await p.click("#close");
   await p.click("text=DOLLAR");
   await p.waitForSelector("#editor");
   assert.equal(
